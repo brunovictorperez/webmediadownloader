@@ -1,6 +1,7 @@
 services:
   - type: web
     name: mediadrop
+    plan: free
     runtime: docker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
