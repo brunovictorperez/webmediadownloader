@@ -106,12 +106,16 @@ app.post('/api/auth/verify', (req, res) => {
   res.json({ ok: true, protected: true });
 });
 
+let cachedBinaries = null;
+checkBinaries().then((b) => { cachedBinaries = b; }).catch(() => {});
+
 app.get('/api/health', async (_req, res) => {
   try {
-    const binaries = await checkBinaries();
     res.json({
-      ok: Boolean(binaries.ytdlp.available && binaries.ffmpeg.available && binaries.ffprobe.available),
-      binaries,
+      ok: cachedBinaries
+        ? Boolean(cachedBinaries.ytdlp.available && cachedBinaries.ffmpeg.available && cachedBinaries.ffprobe.available)
+        : true,
+      binaries: cachedBinaries,
       cookiesConfigured: await hasCookiesFile(COOKIES_PATH)
     });
   } catch (err) {
