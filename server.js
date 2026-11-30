@@ -352,21 +352,80 @@ app.get('/api/direct', requireAuth, async (req, res) => {
   }
 });
 
+let cookiesSource = 'none'; // 'env' | 'upload' | 'none'
+
+/**
+ * Formats an Instagram sessionid value into a valid Netscape HTTP Cookie line.
+ * @param {string} sessionId
+ * @returns {string}
+ */
+function buildInstagramSessionCookieLine(sessionId) {
+  const clean = String(sessionId || '')
+    .replace(/[\r\n\t]+/g, '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '');
+  if (!clean) return '';
+  return `.instagram.com\tTRUE\t/\tTRUE\t2147483647\tsessionid\t${clean}`;
+}
+
+async function hydrateCookiesFromEnv() {
+  const b64 = (process.env.COOKIES_TXT_B64 || '').trim();
+  const raw = (process.env.COOKIES_TXT || '').trim();
+  const igSessionId = (process.env.IG_SESSION_ID || '').trim();
+
+  let baseContent = '';
+  if (b64) {
+    baseContent = Buffer.from(b64, 'base64').toString('utf8').trim();
+  } else if (raw) {
+    baseContent = raw.replace(/\\n/g, '\n').trim();
+  }
+
+  const igLine = igSessionId ? buildInstagramSessionCookieLine(igSessionId) : '';
+  if (igLine) {
+    if (!baseContent) {
+      baseContent = `# Netscape HTTP Cookie File\n${igLine}`;
+    } else if (!baseContent.includes('\tsessionid\t')) {
+      baseContent = `${baseContent}\n${igLine}`;
+    }
+  }
+
+  if (baseContent) {
+    await fs.writeFile(COOKIES_PATH, baseContent + '\n', 'utf8');
+    cookiesSource = 'env';
+    return;
+  }
+
+  cookiesSource = (await hasCookiesFile(COOKIES_PATH)) ? 'upload' : 'none';
+}
+
 app.get('/api/cookies/status', requireAuth, async (_req, res) => {
   const configured = await hasCookiesFile(COOKIES_PATH);
   let sizeBytes = 0;
   if (configured) {
     const stat = await fs.stat(COOKIES_PATH);
     sizeBytes = stat.size;
+  } else {
+    cookiesSource = 'none';
   }
-  res.json({ configured, sizeBytes });
+  res.json({ configured, sizeBytes, source: cookiesSource });
 });
 
 app.post('/api/cookies', requireAuth, async (req, res) => {
   try {
-    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    const igSessionId = typeof req.body?.igSessionId === 'string' ? req.body.igSessionId.trim() : '';
+    let content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+
+    if (igSessionId) {
+      const igLine = buildInstagramSessionCookieLine(igSessionId);
+      if (!igLine) {
+        res.status(400).json({ error: 'Informe um sessionid válido do Instagram.' });
+        return;
+      }
+      content = `# Netscape HTTP Cookie File\n${igLine}`;
+    }
+
     if (!content) {
-      res.status(400).json({ error: 'Cole ou selecione o conteúdo do arquivo cookies.txt.' });
+      res.status(400).json({ error: 'Cole o sessionid do Instagram ou o arquivo cookies.txt.' });
       return;
     }
     if (content.length > 1_500_000) {
@@ -375,7 +434,13 @@ app.post('/api/cookies', requireAuth, async (req, res) => {
     }
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(COOKIES_PATH, content + '\n', 'utf8');
-    res.json({ ok: true, configured: true, sizeBytes: Buffer.byteLength(content + '\n', 'utf8') });
+    cookiesSource = 'upload';
+    res.json({
+      ok: true,
+      configured: true,
+      source: cookiesSource,
+      sizeBytes: Buffer.byteLength(content + '\n', 'utf8')
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -383,12 +448,14 @@ app.post('/api/cookies', requireAuth, async (req, res) => {
 
 app.delete('/api/cookies', requireAuth, async (_req, res) => {
   await safeRemove(COOKIES_PATH);
-  res.json({ ok: true, configured: false });
+  cookiesSource = 'none';
+  res.json({ ok: true, configured: false, source: cookiesSource });
 });
 
 async function startServer() {
   await jobStore.init();
   await fs.mkdir(DATA_DIR, { recursive: true });
+  await hydrateCookiesFromEnv();
 
   app.listen(PORT, '0.0.0.0', () => {
     const lanIp = getLocalLanIp();

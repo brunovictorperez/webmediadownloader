@@ -66,8 +66,11 @@ const els = {
   cookiesModal: document.getElementById('cookiesModal'),
   cookiesDot: document.getElementById('cookiesDot'),
   cookiesStatusBox: document.getElementById('cookiesStatusBox'),
+  igSessionInput: document.getElementById('igSessionInput'),
+  btnSaveIgSession: document.getElementById('btnSaveIgSession'),
   cookiesFileInput: document.getElementById('cookiesFileInput'),
   cookiesTextarea: document.getElementById('cookiesTextarea'),
+  btnCopyCookiesB64: document.getElementById('btnCopyCookiesB64'),
   btnSaveCookies: document.getElementById('btnSaveCookies'),
   btnDeleteCookies: document.getElementById('btnDeleteCookies'),
 
@@ -136,10 +139,23 @@ if ('serviceWorker' in navigator) {
 function showError(msg) {
   if (!msg) {
     els.errorBanner.classList.add('hidden');
-    els.errorBanner.textContent = '';
+    els.errorBanner.innerHTML = '';
     return;
   }
-  els.errorBanner.textContent = msg;
+  els.errorBanner.innerHTML = '';
+  const textNode = document.createElement('div');
+  textNode.textContent = msg;
+  els.errorBanner.appendChild(textNode);
+
+  if (msg.toLowerCase().includes('cookies')) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary';
+    btn.textContent = 'Configurar Cookies';
+    btn.addEventListener('click', openCookiesModal);
+    els.errorBanner.appendChild(btn);
+  }
+
   els.errorBanner.classList.remove('hidden');
 }
 
@@ -653,9 +669,13 @@ async function refreshCookiesStatus() {
     els.cookiesDot.classList.toggle('hidden', !data.configured);
     els.btnDeleteCookies.classList.toggle('hidden', !data.configured);
     if (data.configured) {
-      els.cookiesStatusBox.textContent = `Cookies ativos (${formatBytes(data.sizeBytes)}). Serão usados automaticamente em downloads que exijam login.`;
+      if (data.source === 'env') {
+        els.cookiesStatusBox.textContent = `Cookies ativos via variável COOKIES_TXT_B64 (${formatBytes(data.sizeBytes)}). Persistentes entre reinícios do servidor.`;
+      } else {
+        els.cookiesStatusBox.textContent = `Cookies ativos nesta sessão (${formatBytes(data.sizeBytes)}). No plano gratuito do Render, salve também na variável COOKIES_TXT_B64 para não perder ao hibernar.`;
+      }
     } else {
-      els.cookiesStatusBox.textContent = 'Nenhum arquivo cookies.txt configurado. Links públicos funcionam normalmente sem cookies.';
+      els.cookiesStatusBox.textContent = 'Nenhum arquivo cookies.txt configurado. No Render/nuvem, o Instagram costuma exigir cookies.';
     }
   } catch {
     els.cookiesStatusBox.textContent = 'Não foi possível verificar o status dos cookies.';
@@ -792,6 +812,56 @@ els.cookiesFileInput.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   els.cookiesTextarea.value = await file.text();
+});
+
+function encodeUtf8Base64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}
+
+els.btnCopyCookiesB64.addEventListener('click', async () => {
+  const content = els.cookiesTextarea.value.trim();
+  if (!content) {
+    els.cookiesStatusBox.textContent = 'Cole ou selecione o cookies.txt antes de copiar em Base64.';
+    return;
+  }
+  try {
+    const b64 = encodeUtf8Base64(content + '\n');
+    await navigator.clipboard.writeText(b64);
+    els.btnCopyCookiesB64.textContent = 'Base64 copiado!';
+    setTimeout(() => {
+      els.btnCopyCookiesB64.textContent = 'Copiar Base64 p/ Render';
+    }, 2200);
+  } catch {
+    els.cookiesStatusBox.textContent = 'Não foi possível copiar automaticamente para a área de transferência.';
+  }
+});
+
+els.btnSaveIgSession.addEventListener('click', async () => {
+  const igSessionId = els.igSessionInput.value.trim();
+  if (!igSessionId) return;
+  els.btnSaveIgSession.disabled = true;
+  try {
+    const resp = await apiFetch('/api/cookies', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ igSessionId })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Erro ao salvar SessionID.');
+    els.igSessionInput.value = '';
+    await refreshCookiesStatus();
+  } catch (err) {
+    els.cookiesStatusBox.textContent = err.message;
+  } finally {
+    els.btnSaveIgSession.disabled = false;
+  }
 });
 
 els.btnSaveCookies.addEventListener('click', async () => {

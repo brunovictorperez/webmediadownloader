@@ -66,6 +66,13 @@ Links públicos funcionam sem login. Caso alguma conta ou post do Instagram exij
    - **iPhone (Safari):** toque em **Compartilhar &rarr; Adicionar à Tela de Início** (o app ganha ícone nativo na tela inicial). Ao baixar qualquer vídeo, o botão **"Salvar no Rolo da Câmera"** abre a folha do iOS em 1 toque para salvar direto no app Fotos!
    - **Android (Chrome):** toque em **Instalar App** no topo. Além de ganhar ícone na tela inicial, o MediaDrop passa a aparecer no menu **Compartilhar** dentro do YouTube, Instagram e TikTok.
 
+### Como manter Cookies do Instagram/YouTube salvos no Render (`COOKIES_TXT_B64`)
+Servidores na nuvem (Render/Railway) usam IPs de datacenter, por isso o Instagram costuma exigir `cookies.txt` mesmo para Reels públicos. No plano gratuito do Render, arquivos enviados pelo modal **Cookies** são apagados quando o servidor hiberna. Para deixar permanente:
+1. No computador (Chrome/Edge), faça login no Instagram/YouTube e exporte os cookies com a extensão **Get cookies.txt LOCALLY** (formato Netscape).
+2. Abra o modal **Cookies** no MediaDrop, cole o conteúdo e clique em **Copiar Base64 p/ Render** (ou no PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("cookies.txt"))`).
+3. No painel do Render, vá em **Environment &rarr; Add Environment Variable**, crie a chave `COOKIES_TXT_B64` com esse texto Base64 e salve. A cada inicialização o servidor restaura os cookies automaticamente!
+   *(Opcional: caso use um proxy residencial, você também pode configurar a variável `PROXY_URL`.)*
+
 ---
 
 ## Deploy manual com Docker (VPS)

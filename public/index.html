@@ -320,21 +320,33 @@
       </div>
       <div class="modal-body">
         <p class="hint-text">
-          Links públicos funcionam sem cookies. Se o Instagram exigir login ou um vídeo tiver restrição de idade, exporte seus cookies no formato Netscape (<code>cookies.txt</code>) usando uma extensão como <em>Get cookies.txt LOCALLY</em> e cole abaixo.
+          Você configura isso <strong>uma única vez no servidor</strong> (não precisa instalar nada no celular nem repetir em outros aparelhos). No Render, salve na variável <code>IG_SESSION_ID</code> (ou <code>COOKIES_TXT_B64</code>) para nunca perder quando o servidor reiniciar.
         </p>
 
         <div id="cookiesStatusBox" class="alert alert-info">Verificando status...</div>
 
-        <label class="btn btn-secondary btn-full file-pick-label">
-          <input id="cookiesFileInput" type="file" accept=".txt,text/plain" hidden>
-          <span>Selecionar arquivo cookies.txt</span>
-        </label>
+        <div class="guide-block">
+          <h3>Modo Rápido — Instagram (sem extensão)</h3>
+          <p class="hint-text">No navegador do PC, abra o Instagram logado &rarr; F12 &rarr; <em>Application / Armazenamento</em> &rarr; <em>Cookies</em> &rarr; copie apenas o valor de <code>sessionid</code>.</p>
+          <div class="input-group" style="margin-top: 8px;">
+            <input id="igSessionInput" type="password" placeholder="Cole o sessionid do Instagram...">
+            <button id="btnSaveIgSession" class="btn btn-accent" type="button">Salvar SessionID</button>
+          </div>
+        </div>
 
-        <textarea id="cookiesTextarea" class="textarea-input" rows="6" placeholder="# Netscape HTTP Cookie File&#10;.instagram.com&#9;TRUE&#9;/&#9;TRUE&#9;..."></textarea>
+        <div class="guide-block">
+          <h3>Modo Avançado — Arquivo cookies.txt (Instagram + YouTube)</h3>
+          <label class="btn btn-secondary btn-full file-pick-label" style="margin-bottom: 8px;">
+            <input id="cookiesFileInput" type="file" accept=".txt,text/plain" hidden>
+            <span>Selecionar arquivo cookies.txt</span>
+          </label>
+          <textarea id="cookiesTextarea" class="textarea-input" rows="5" placeholder="# Netscape HTTP Cookie File&#10;.instagram.com&#9;TRUE&#9;/&#9;TRUE&#9;..."></textarea>
+        </div>
 
         <div class="modal-actions">
           <button id="btnDeleteCookies" class="btn btn-danger-ghost hidden" type="button">Remover Cookies</button>
-          <button id="btnSaveCookies" class="btn btn-primary" type="button">Salvar Cookies</button>
+          <button id="btnCopyCookiesB64" class="btn btn-secondary" type="button">Copiar Base64 p/ Render</button>
+          <button id="btnSaveCookies" class="btn btn-primary" type="button">Salvar cookies.txt</button>
         </div>
       </div>
     </div>

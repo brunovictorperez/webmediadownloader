@@ -64,7 +64,7 @@ html, body {
   z-index: 1;
   max-width: 720px;
   margin: 0 auto;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(36px, env(safe-area-inset-bottom));
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px calc(env(safe-area-inset-bottom, 0px) + 36px);
 }
 
 .topbar {
@@ -867,8 +867,13 @@ html, body {
 
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
+}
+
+.alert-error .btn {
+  margin-top: 10px;
 }
 
 @media (max-width: 540px) {
