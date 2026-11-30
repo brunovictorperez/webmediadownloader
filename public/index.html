@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#09090b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MediaDrop">
+  <title>MediaDrop — Baixar Vídeos e Áudios</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12m0 0l-5-5m5 5l5-5"/>
+            <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+          </svg>
+        </div>
+        <div>
+          <h1>MediaDrop</h1>
+          <span class="subtitle">Resolução original &bull; Rolo da Câmera</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnInstallApp" class="btn btn-install hidden" type="button" title="Instalar MediaDrop como aplicativo no celular">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4"/>
+            <rect x="4" y="17" width="16" height="4" rx="1"/>
+          </svg>
+          <span>Instalar App</span>
+        </button>
+        <button id="btnMobileModal" class="btn btn-ghost" type="button" title="Abrir no Celular e configurar Rolo da Câmera">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="7" y="2" width="10" height="20" rx="2"/>
+            <path d="M11 18h2"/>
+          </svg>
+          <span>Celular</span>
+        </button>
+        <button id="btnCookiesModal" class="btn btn-ghost" type="button" title="Configurar cookies para Instagram e vídeos privados">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="9" cy="10" r="1" fill="currentColor"/>
+            <circle cx="15" cy="9" r="1" fill="currentColor"/>
+            <circle cx="13" cy="15" r="1" fill="currentColor"/>
+          </svg>
+          <span>Cookies</span>
+          <span id="cookiesDot" class="status-dot hidden" aria-label="Cookies ativos"></span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- URL Input Card -->
+      <section class="card input-card">
+        <div class="platforms-strip" aria-label="Plataformas suportadas">
+          <span class="pill">YouTube</span>
+          <span class="pill">Instagram</span>
+          <span class="pill">TikTok</span>
+          <span class="pill">X / Twitter</span>
+          <span class="pill">Facebook</span>
+          <span class="pill">Reddit</span>
+          <span class="pill">+1.000 sites</span>
+        </div>
+
+        <form id="urlForm" class="url-form" autocomplete="off">
+          <div class="input-group">
+            <input
+              id="urlInput"
+              type="url"
+              inputmode="url"
+              placeholder="Cole o link do YouTube, Instagram, TikTok, X..."
+              aria-label="Link do vídeo ou áudio"
+              required
+            >
+            <button id="btnClearUrl" class="btn-icon hidden" type="button" title="Limpar link" aria-label="Limpar link">&times;</button>
+            <button id="btnPaste" class="btn btn-secondary" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Colar</span>
+            </button>
+          </div>
+
+          <button id="btnAnalyze" class="btn btn-primary btn-full" type="submit">
+            <span class="btn-label">Analisar Link</span>
+          </button>
+        </form>
+
+        <div id="errorBanner" class="alert alert-error hidden" role="alert"></div>
+      </section>
+
+      <!-- Media Info & Options Card -->
+      <section id="mediaCard" class="card media-card hidden">
+        <div class="media-preview-row">
+          <div class="thumb-wrap">
+            <img id="mediaThumb" src="" alt="Capa do vídeo" loading="lazy">
+            <span id="mediaDuration" class="duration-badge hidden"></span>
+          </div>
+
+          <div class="media-meta">
+            <div class="meta-badges">
+              <span id="platformBadge" class="platform-badge"></span>
+              <span id="maxResBadge" class="res-badge hidden"></span>
+            </div>
+            <h2 id="mediaTitle" class="media-title"></h2>
+            <p id="mediaAuthor" class="media-author"></p>
+          </div>
+        </div>
+
+        <!-- Optional Carousel Picker -->
+        <div id="carouselSection" class="carousel-section hidden">
+          <label for="carouselSelect" class="field-label">Item do carrossel / playlist</label>
+          <select id="carouselSelect" class="select-input"></select>
+        </div>
+
+        <!-- Format Tabs -->
+        <div class="mode-tabs" role="tablist" aria-label="Formato de download">
+          <button id="tabVideo" class="mode-tab active" type="button" role="tab" aria-selected="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="5" width="15" height="14" rx="2"/>
+              <path d="M17 10l5-3v10l-5-3z"/>
+            </svg>
+            <span>Vídeo (MP4)</span>
+          </button>
+          <button id="tabAudio" class="mode-tab" type="button" role="tab" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+            <span>Áudio (MP3)</span>
+          </button>
+        </div>
+
+        <!-- Video Options -->
+        <div id="videoOptions" class="options-grid">
+          <div class="field">
+            <label for="videoQuality" class="field-label">Resolução</label>
+            <select id="videoQuality" class="select-input">
+              <option value="best">Original (Máxima disponível)</option>
+            </select>
+          </div>
+
+          <label class="toggle-card" for="cameraRollToggle">
+            <div class="toggle-text">
+              <strong>Compatível com Rolo da Câmera</strong>
+              <span>Garante H.264 + AAC na resolução original para iPhone/Fotos sem perder qualidade.</span>
+            </div>
+            <input id="cameraRollToggle" type="checkbox" checked>
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+        </div>
+
+        <!-- Audio Options -->
+        <div id="audioOptions" class="options-grid two-col hidden">
+          <div class="field">
+            <label for="audioFormat" class="field-label">Formato de áudio</label>
+            <select id="audioFormat" class="select-input">
+              <option value="mp3" selected>MP3 (Universal)</option>
+              <option value="m4a">M4A / AAC (Apple)</option>
+              <option value="wav">WAV (Sem compressão)</option>
+              <option value="opus">OPUS (Alta eficiência)</option>
+            </select>
+          </div>
+          <div class="field" id="audioBitrateField">
+            <label for="audioQuality" class="field-label">Qualidade</label>
+            <select id="audioQuality" class="select-input">
+              <option value="320" selected>320 kbps (Máxima)</option>
+              <option value="256">256 kbps</option>
+              <option value="192">192 kbps</option>
+              <option value="128">128 kbps</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="btnStartDownload" class="btn btn-accent btn-full" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 3v12m0 0l-5-5m5 5l5-5"/>
+            <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+          </svg>
+          <span>Baixar Agora</span>
+        </button>
+      </section>
+
+      <!-- Live Progress Card -->
+      <section id="progressCard" class="card progress-card hidden">
+        <div class="progress-header">
+          <div>
+            <span id="progressPhaseBadge" class="phase-pill">Preparando</span>
+            <h3 id="progressMessage" class="progress-message">Iniciando download...</h3>
+          </div>
+          <span id="progressPercent" class="progress-percent">0%</span>
+        </div>
+
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
+
+        <div class="progress-footer">
+          <span id="progressStats" class="progress-stats">Aguardando dados...</span>
+          <button id="btnCancelJob" class="btn btn-danger-ghost" type="button">Cancelar</button>
+        </div>
+      </section>
+
+      <!-- Result Card -->
+      <section id="resultCard" class="card result-card hidden">
+        <div class="result-top">
+          <div class="result-badges" id="resultBadges"></div>
+          <h3 id="resultFilename" class="result-filename"></h3>
+        </div>
+
+        <div id="resultPreviewContainer" class="result-preview"></div>
+
+        <div id="shareHintBanner" class="alert alert-info hidden"></div>
+
+        <div class="result-actions">
+          <button id="btnSaveCameraRoll" class="btn btn-accent btn-full hidden" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+            <span id="btnSaveCameraRollText">Salvar no Rolo da Câmera</span>
+          </button>
+
+          <a id="btnDirectDownload" class="btn btn-primary btn-full" href="#" download>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3v12m0 0l-5-5m5 5l5-5"/>
+              <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+            </svg>
+            <span>Baixar Arquivo</span>
+          </a>
+
+          <button id="btnNewDownload" class="btn btn-secondary btn-full" type="button">
+            Novo Download
+          </button>
+        </div>
+      </section>
+
+      <!-- Recent History -->
+      <section id="historyCard" class="card history-card hidden">
+        <div class="history-header">
+          <h3>Links recentes</h3>
+          <button id="btnClearHistory" class="btn-link" type="button">Limpar</button>
+        </div>
+        <ul id="historyList" class="history-list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile / Camera Roll Modal -->
+  <div id="mobileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mobileModalTitle">
+    <div class="modal-backdrop" data-close-modal="mobileModal"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="mobileModalTitle">Abrir no Celular &amp; Rolo da Câmera</h2>
+        <button class="btn-icon" type="button" data-close-modal="mobileModal" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="qr-box">
+          <div id="qrContainer" class="qr-svg">Carregando QR Code...</div>
+          <div class="lan-url-row">
+            <code id="lanUrlText">http://...</code>
+            <button id="btnCopyLanUrl" class="btn btn-secondary" type="button">Copiar</button>
+          </div>
+          <p class="hint-text">Conecte seu celular no mesmo Wi-Fi deste PC e leia o QR Code.</p>
+        </div>
+
+        <div id="installGuideSection" class="guide-block">
+          <h3>Instalar como App na Tela de Início</h3>
+          <ul>
+            <li><strong>iPhone (Safari):</strong> toque no botão <em>Compartilhar</em> (quadrado com seta para cima) &rarr; role e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+            <li><strong>Android (Chrome):</strong> toque no botão <strong>Instalar App</strong> no topo ou no menu <code>&#8942;</code> &rarr; <strong>Instalar aplicativo</strong> (adiciona também o MediaDrop no menu Compartilhar do YouTube/Instagram/TikTok).</li>
+          </ul>
+        </div>
+
+        <div class="guide-block">
+          <h3>Como salvar direto no Rolo da Câmera (iPhone / iOS)</h3>
+          <ol>
+            <li><strong>Pelo navegador (HTTPS):</strong> Ao hospedar na nuvem (Docker) ou usar um túnel HTTPS (<code>cloudflared tunnel --url http://localhost:3000</code>), o botão <strong>"Salvar no Rolo da Câmera"</strong> abre o menu Compartilhar do iOS &rarr; toque em <em>Salvar Vídeo</em>.</li>
+            <li><strong>No Wi-Fi local (HTTP):</strong> Se o iOS não liberar o menu Compartilhar em HTTP local, use o app <strong>Atalhos (Shortcuts)</strong> da Apple em 3 passos (1 toque no menu Compartilhar de qualquer vídeo!):
+              <ul>
+                <li>Passo 1: Receber URL da Planilha de Compartilhamento (Atalhos)</li>
+                <li>Passo 2: <em>Obter Conteúdo da URL</em> &rarr; <code id="shortcutUrlSample">http://SEU_IP:3000/api/direct?url=[Entrada do Atalho]</code></li>
+                <li>Passo 3: <em>Salvar no Álbum de Fotos</em> (Recentes)</li>
+              </ul>
+            </li>
+            <li><strong>Via Safari:</strong> Ao clicar em <em>Baixar Arquivo</em>, toque no ícone de download azul na barra do Safari &rarr; toque no vídeo &rarr; Compartilhar &rarr; <em>Salvar Vídeo</em>.</li>
+          </ol>
+        </div>
+
+        <div class="guide-block">
+          <h3>Android (Chrome)</h3>
+          <p class="hint-text">Basta tocar em <strong>Baixar Arquivo</strong>. Vídeos MP4 vão para <em>Downloads</em> e aparecem automaticamente na Galeria / Google Fotos.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cookies Modal -->
+  <div id="cookiesModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cookiesModalTitle">
+    <div class="modal-backdrop" data-close-modal="cookiesModal"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="cookiesModalTitle">Cookies (Instagram / Conteúdo Privado)</h2>
+        <button class="btn-icon" type="button" data-close-modal="cookiesModal" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint-text">
+          Links públicos funcionam sem cookies. Se o Instagram exigir login ou um vídeo tiver restrição de idade, exporte seus cookies no formato Netscape (<code>cookies.txt</code>) usando uma extensão como <em>Get cookies.txt LOCALLY</em> e cole abaixo.
+        </p>
+
+        <div id="cookiesStatusBox" class="alert alert-info">Verificando status...</div>
+
+        <label class="btn btn-secondary btn-full file-pick-label">
+          <input id="cookiesFileInput" type="file" accept=".txt,text/plain" hidden>
+          <span>Selecionar arquivo cookies.txt</span>
+        </label>
+
+        <textarea id="cookiesTextarea" class="textarea-input" rows="6" placeholder="# Netscape HTTP Cookie File&#10;.instagram.com&#9;TRUE&#9;/&#9;TRUE&#9;..."></textarea>
+
+        <div class="modal-actions">
+          <button id="btnDeleteCookies" class="btn btn-danger-ghost hidden" type="button">Remover Cookies</button>
+          <button id="btnSaveCookies" class="btn btn-primary" type="button">Salvar Cookies</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Access PIN Modal (shown when ACCESS_PIN is configured on server) -->
+  <div id="pinModal" class="modal modal-locked hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+    <div class="modal-backdrop"></div>
+    <div class="modal-panel pin-panel">
+      <div class="modal-header">
+        <h2 id="pinModalTitle">Acesso Protegido</h2>
+      </div>
+      <form id="pinForm" class="modal-body" autocomplete="off">
+        <p class="hint-text">Este servidor MediaDrop está protegido por PIN de acesso. Digite o PIN para desbloquear.</p>
+        <input id="pinInput" class="select-input pin-input" type="password" inputmode="numeric" placeholder="Digite o PIN de acesso" required>
+        <div id="pinError" class="alert alert-error hidden" role="alert"></div>
+        <button id="btnUnlockPin" class="btn btn-accent btn-full" type="submit">Desbloquear</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

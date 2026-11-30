@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: mediadrop
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: ACCESS_PIN
+        sync: false
