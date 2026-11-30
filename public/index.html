@@ -34,29 +34,12 @@
       </div>
 
       <div class="header-actions">
-        <button id="btnInstallApp" class="btn btn-install hidden" type="button" title="Instalar MediaDrop como aplicativo no celular">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 3v12m0 0l-4-4m4 4l4-4"/>
-            <rect x="4" y="17" width="16" height="4" rx="1"/>
+        <button id="btnSettingsMenu" class="btn btn-settings" type="button" title="Configurações" aria-label="Configurações">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
-          <span>Instalar App</span>
-        </button>
-        <button id="btnMobileModal" class="btn btn-ghost" type="button" title="Abrir no Celular e configurar Rolo da Câmera">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="7" y="2" width="10" height="20" rx="2"/>
-            <path d="M11 18h2"/>
-          </svg>
-          <span>Celular</span>
-        </button>
-        <button id="btnCookiesModal" class="btn btn-ghost" type="button" title="Configurar cookies para Instagram e vídeos privados">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="9"/>
-            <circle cx="9" cy="10" r="1" fill="currentColor"/>
-            <circle cx="15" cy="9" r="1" fill="currentColor"/>
-            <circle cx="13" cy="15" r="1" fill="currentColor"/>
-          </svg>
-          <span>Cookies</span>
-          <span id="cookiesDot" class="status-dot hidden" aria-label="Cookies ativos"></span>
+          <span id="cookiesDot" class="status-dot settings-dot hidden" aria-label="Cookies ativos"></span>
         </button>
       </div>
     </header>
@@ -250,6 +233,48 @@
         </div>
       </section>
 
+      <!-- Image & Carousel Gallery Card -->
+      <section id="galleryCard" class="card gallery-card hidden">
+        <div class="gallery-header">
+          <div class="media-meta">
+            <div class="meta-badges">
+              <span id="galleryPlatformBadge" class="platform-badge"></span>
+              <span id="galleryCountBadge" class="res-badge"></span>
+            </div>
+            <h2 id="galleryTitle" class="media-title"></h2>
+            <p id="galleryAuthor" class="media-author"></p>
+          </div>
+          <button id="btnToggleSelectAll" class="btn btn-secondary hidden" type="button">Desmarcar todas</button>
+        </div>
+
+        <div id="galleryGrid" class="gallery-grid"></div>
+
+        <div id="galleryHintBanner" class="alert alert-info hidden"></div>
+
+        <div class="result-actions">
+          <button id="btnSaveGalleryCameraRoll" class="btn btn-accent btn-full hidden" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+            <span id="btnSaveGalleryCameraRollText">Salvar no Rolo da Câmera</span>
+          </button>
+
+          <button id="btnDownloadGallery" class="btn btn-primary btn-full" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3v12m0 0l-5-5m5 5l5-5"/>
+              <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+            </svg>
+            <span id="btnDownloadGalleryText">Baixar Selecionados</span>
+          </button>
+
+          <button id="btnNewGalleryDownload" class="btn btn-secondary btn-full" type="button">
+            Novo Download
+          </button>
+        </div>
+      </section>
+
       <!-- Recent History -->
       <section id="historyCard" class="card history-card hidden">
         <div class="history-header">
@@ -259,6 +284,64 @@
         <ul id="historyList" class="history-list"></ul>
       </section>
     </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-backdrop" data-close-modal="settingsModal"></div>
+    <div class="modal-panel settings-panel">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">Configurações</h2>
+        <button class="btn-icon" type="button" data-close-modal="settingsModal" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-list">
+          <button id="btnOpenMobileFromSettings" class="settings-item" type="button">
+            <span class="settings-item-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="7" y="2" width="10" height="20" rx="2"/>
+                <path d="M11 18h2"/>
+              </svg>
+            </span>
+            <span class="settings-item-text">
+              <strong>Abrir no Celular &amp; Atalho iOS</strong>
+              <span>QR Code, guia do Rolo da Câmera e Atalho</span>
+            </span>
+            <span class="settings-item-chevron">&rsaquo;</span>
+          </button>
+
+          <button id="btnOpenCookiesFromSettings" class="settings-item" type="button">
+            <span class="settings-item-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9"/>
+                <circle cx="9" cy="10" r="1" fill="currentColor"/>
+                <circle cx="15" cy="9" r="1" fill="currentColor"/>
+                <circle cx="13" cy="15" r="1" fill="currentColor"/>
+              </svg>
+            </span>
+            <span class="settings-item-text">
+              <strong>Cookies (Instagram / YouTube)</strong>
+              <span>Autenticação para posts, carrosséis e vídeos</span>
+            </span>
+            <span id="settingsCookiesBadge" class="settings-badge">Desativado</span>
+          </button>
+
+          <button id="btnInstallApp" class="settings-item hidden" type="button">
+            <span class="settings-item-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3v12m0 0l-4-4m4 4l4-4"/>
+                <rect x="4" y="17" width="16" height="4" rx="1"/>
+              </svg>
+            </span>
+            <span class="settings-item-text">
+              <strong>Instalar App na Tela de Início</strong>
+              <span>Adicionar ícone nativo no iPhone ou Android</span>
+            </span>
+            <span class="settings-item-chevron">&rsaquo;</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Mobile / Camera Roll Modal -->

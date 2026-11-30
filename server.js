@@ -3,11 +3,19 @@ import express from 'express';
 import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import {
+  GalleryStore,
+  convertWebpBufferToJpeg,
+  extractInstagramGallery,
+  extractOtherImageGallery,
+  fetchGalleryAsset
+} from './lib/imageExtractor.js';
 import { JobStore, safeRemove } from './lib/jobStore.js';
 import { checkBinaries, hasCookiesFile, probeUrlInfo, runDownloadJob } from './lib/mediaEngine.js';
 import { generateQrSvg, getLocalLanIp } from './lib/network.js';
-import { buildContentDisposition, validateMediaUrl } from './lib/validator.js';
+import { buildContentDisposition, detectPlatform, validateMediaUrl } from './lib/validator.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,6 +29,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const app = express();
 const jobStore = new JobStore(TMP_DIR);
+const galleryStore = new GalleryStore();
 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
@@ -149,11 +158,78 @@ app.get('/api/network', requireAuth, async (req, res) => {
   }
 });
 
+function serializeGalleryResponse(validUrl, platform, gallery) {
+  const galleryId = galleryStore.createGallery(gallery.items);
+  return {
+    mediaKind: gallery.mediaKind,
+    galleryId,
+    url: validUrl,
+    title: gallery.title,
+    uploader: gallery.uploader,
+    duration: null,
+    thumbnail: `/api/gallery/${galleryId}/item/1/thumb`,
+    platform,
+    hasVideo: false,
+    hasImages: true,
+    maxHeight: null,
+    maxFps: null,
+    qualities: [],
+    isCarousel: gallery.items.length > 1,
+    galleryItems: gallery.items.map((item) => ({
+      index: item.index,
+      type: item.type,
+      width: item.width,
+      height: item.height,
+      filename: item.filename,
+      thumbUrl: `/api/gallery/${galleryId}/item/${item.index}/thumb`,
+      fileUrl: `/api/gallery/${galleryId}/item/${item.index}/file`
+    }))
+  };
+}
+
 app.post('/api/info', requireAuth, async (req, res) => {
   try {
     const validUrl = validateMediaUrl(req.body?.url);
-    const info = await probeUrlInfo(validUrl, COOKIES_PATH);
-    res.json(info);
+    const platform = detectPlatform(validUrl);
+    const parsedUrl = new URL(validUrl);
+    const isIgPost = platform.key === 'instagram' && /\/(?:[^/]+\/)?p\//.test(parsedUrl.pathname);
+
+    if (isIgPost) {
+      const igGallery = await extractInstagramGallery(validUrl, COOKIES_PATH);
+      if (igGallery && igGallery.items.some((i) => i.type === 'image')) {
+        res.json(serializeGalleryResponse(validUrl, platform, igGallery));
+        return;
+      }
+    }
+
+    // Check direct image URLs quickly before invoking yt-dlp
+    if (/\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(parsedUrl.pathname)) {
+      const directImg = await extractOtherImageGallery(validUrl);
+      if (directImg && directImg.items.some((i) => i.type === 'image')) {
+        res.json(serializeGalleryResponse(validUrl, platform, directImg));
+        return;
+      }
+    }
+
+    try {
+      const info = await probeUrlInfo(validUrl, COOKIES_PATH);
+      res.json(info);
+    } catch (ytErr) {
+      // Fallback for photo-only posts (X/Twitter, Reddit galleries, Instagram posts, Pinterest, direct images)
+      if (platform.key === 'instagram') {
+        const igFallback = await extractInstagramGallery(validUrl, COOKIES_PATH);
+        if (igFallback && igFallback.items.length > 0) {
+          res.json(serializeGalleryResponse(validUrl, platform, igFallback));
+          return;
+        }
+      }
+      const otherGallery = await extractOtherImageGallery(validUrl);
+      if (otherGallery && otherGallery.items.length > 0) {
+        res.json(serializeGalleryResponse(validUrl, platform, otherGallery));
+        return;
+      }
+      throw ytErr;
+    }
   } catch (err) {
     const isValidation =
       err.message.includes('URL') ||
@@ -163,6 +239,82 @@ app.post('/api/info', requireAuth, async (req, res) => {
       err.message.includes('locais') ||
       err.message.includes('domínio');
     res.status(isValidation ? 400 : 422).json({ error: err.message });
+  }
+});
+
+app.get('/api/gallery/:galleryId/item/:index/thumb', requireAuth, async (req, res) => {
+  const item = galleryStore.getItem(req.params.galleryId, req.params.index);
+  if (!item) {
+    res.status(404).json({ error: 'Item de galeria não encontrado ou expirado.' });
+    return;
+  }
+
+  try {
+    const assetResp = await fetchGalleryAsset(item.thumbUrl || item.url, COOKIES_PATH);
+    const contentType = assetResp.headers.get('content-type') || 'image/jpeg';
+    const buf = Buffer.from(await assetResp.arrayBuffer());
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Cache-Control', 'private, max-age=600');
+    res.send(buf);
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
+app.get('/api/gallery/:galleryId/item/:index/file', requireAuth, async (req, res) => {
+  const item = galleryStore.getItem(req.params.galleryId, req.params.index);
+  if (!item) {
+    res.status(404).json({ error: 'Item de galeria não encontrado ou expirado.' });
+    return;
+  }
+
+  try {
+    const inline = req.query.inline === '1' || req.query.inline === 'true';
+    const assetResp = await fetchGalleryAsset(item.url, COOKIES_PATH);
+    const rawMime = (assetResp.headers.get('content-type') || '').toLowerCase();
+
+    if (item.type === 'image') {
+      let buf = Buffer.from(await assetResp.arrayBuffer());
+      let finalMime = rawMime.split(';')[0].trim() || 'image/jpeg';
+      let filename = item.filename || `imagem_${item.index}.jpg`;
+
+      if (finalMime === 'image/webp' || finalMime === 'image/avif') {
+        buf = await convertWebpBufferToJpeg(buf);
+        finalMime = 'image/jpeg';
+        filename = filename.replace(/\.[^.]+$/, '') + '.jpg';
+      } else if (finalMime === 'image/png') {
+        filename = filename.replace(/\.[^.]+$/, '') + '.png';
+      } else if (finalMime === 'image/gif') {
+        filename = filename.replace(/\.[^.]+$/, '') + '.gif';
+      } else {
+        finalMime = 'image/jpeg';
+        filename = filename.replace(/\.[^.]+$/, '') + '.jpg';
+      }
+
+      res.setHeader('Content-Type', finalMime);
+      res.setHeader('Content-Disposition', buildContentDisposition(filename, inline));
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(buf);
+      return;
+    }
+
+    // Video slide inside a mixed carousel
+    const filename = item.filename || `video_${item.index}.mp4`;
+    res.setHeader('Content-Type', rawMime.startsWith('video/') ? rawMime.split(';')[0] : 'video/mp4');
+    res.setHeader('Content-Disposition', buildContentDisposition(filename, inline));
+    res.setHeader('Cache-Control', 'no-store');
+
+    if (assetResp.body) {
+      Readable.fromWeb(assetResp.body).pipe(res);
+    } else {
+      const buf = Buffer.from(await assetResp.arrayBuffer());
+      res.send(buf);
+    }
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(502).json({ error: err.message });
+    }
   }
 });
 

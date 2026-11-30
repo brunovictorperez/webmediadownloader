@@ -54,7 +54,26 @@ const els = {
   btnClearHistory: document.getElementById('btnClearHistory'),
 
   btnInstallApp: document.getElementById('btnInstallApp'),
-  btnMobileModal: document.getElementById('btnMobileModal'),
+  btnSettingsMenu: document.getElementById('btnSettingsMenu'),
+  settingsModal: document.getElementById('settingsModal'),
+  btnOpenMobileFromSettings: document.getElementById('btnOpenMobileFromSettings'),
+  btnOpenCookiesFromSettings: document.getElementById('btnOpenCookiesFromSettings'),
+  settingsCookiesBadge: document.getElementById('settingsCookiesBadge'),
+
+  galleryCard: document.getElementById('galleryCard'),
+  galleryPlatformBadge: document.getElementById('galleryPlatformBadge'),
+  galleryCountBadge: document.getElementById('galleryCountBadge'),
+  galleryTitle: document.getElementById('galleryTitle'),
+  galleryAuthor: document.getElementById('galleryAuthor'),
+  btnToggleSelectAll: document.getElementById('btnToggleSelectAll'),
+  galleryGrid: document.getElementById('galleryGrid'),
+  galleryHintBanner: document.getElementById('galleryHintBanner'),
+  btnSaveGalleryCameraRoll: document.getElementById('btnSaveGalleryCameraRoll'),
+  btnSaveGalleryCameraRollText: document.getElementById('btnSaveGalleryCameraRollText'),
+  btnDownloadGallery: document.getElementById('btnDownloadGallery'),
+  btnDownloadGalleryText: document.getElementById('btnDownloadGalleryText'),
+  btnNewGalleryDownload: document.getElementById('btnNewGalleryDownload'),
+
   mobileModal: document.getElementById('mobileModal'),
   installGuideSection: document.getElementById('installGuideSection'),
   qrContainer: document.getElementById('qrContainer'),
@@ -62,7 +81,6 @@ const els = {
   shortcutUrlSample: document.getElementById('shortcutUrlSample'),
   btnCopyLanUrl: document.getElementById('btnCopyLanUrl'),
 
-  btnCookiesModal: document.getElementById('btnCookiesModal'),
   cookiesModal: document.getElementById('cookiesModal'),
   cookiesDot: document.getElementById('cookiesDot'),
   cookiesStatusBox: document.getElementById('cookiesStatusBox'),
@@ -81,6 +99,9 @@ const els = {
   btnUnlockPin: document.getElementById('btnUnlockPin')
 };
 
+const MAX_GALLERY_SHARE_ITEMS = 15;
+const MAX_GALLERY_SHARE_BYTES = 150 * 1024 * 1024;
+
 const state = {
   info: null,
   mode: 'video',
@@ -88,6 +109,9 @@ const state = {
   eventSource: null,
   pollTimer: null,
   preparedShareFile: null,
+  galleryItems: [],
+  selectedGalleryIndices: new Set(),
+  galleryShareFiles: new Map(),
   deferredInstallPrompt: null,
   pendingSharedUrl: null,
   pinProtected: false
@@ -277,6 +301,7 @@ async function analyzeUrl(urlToCheck) {
   closeEventStream();
   els.progressCard.classList.add('hidden');
   els.resultCard.classList.add('hidden');
+  els.galleryCard.classList.add('hidden');
   setAnalyzing(true);
 
   try {
@@ -291,14 +316,227 @@ async function analyzeUrl(urlToCheck) {
     }
 
     state.info = data;
-    renderMediaInfo(data);
+    if (data.hasImages && Array.isArray(data.galleryItems) && data.galleryItems.length > 0) {
+      els.mediaCard.classList.add('hidden');
+      renderGalleryInfo(data);
+    } else {
+      els.galleryCard.classList.add('hidden');
+      renderMediaInfo(data);
+    }
     saveHistoryItem(data);
   } catch (err) {
     els.mediaCard.classList.add('hidden');
+    els.galleryCard.classList.add('hidden');
     showError(err.message);
   } finally {
     setAnalyzing(false);
   }
+}
+
+function updateGalleryButtonsState() {
+  const total = state.galleryItems.length;
+  const selected = state.selectedGalleryIndices.size;
+  const allSelected = selected === total && total > 0;
+  els.btnToggleSelectAll.textContent = allSelected ? 'Desmarcar todas' : 'Selecionar todas';
+
+  els.btnDownloadGallery.disabled = selected === 0;
+  els.btnDownloadGalleryText.textContent =
+    total === 1
+      ? 'Baixar Imagem'
+      : selected === 0
+        ? 'Selecione pelo menos 1 item'
+        : `Baixar ${selected} ${selected === 1 ? 'Item' : 'Itens'}`;
+
+  const readyFiles = [];
+  for (const item of state.galleryItems) {
+    if (state.selectedGalleryIndices.has(item.index) && state.galleryShareFiles.has(item.index)) {
+      readyFiles.push(state.galleryShareFiles.get(item.index));
+    }
+  }
+
+  if (readyFiles.length > 0 && readyFiles.length === selected) {
+    els.btnSaveGalleryCameraRoll.disabled = false;
+    els.btnSaveGalleryCameraRollText.textContent =
+      selected === 1
+        ? 'Salvar Imagem no Rolo da Câmera'
+        : `Salvar ${selected} Itens no Rolo da Câmera`;
+  } else if (selected === 0) {
+    els.btnSaveGalleryCameraRoll.disabled = true;
+    els.btnSaveGalleryCameraRollText.textContent = 'Selecione pelo menos 1 item';
+  }
+}
+
+async function renderGalleryInfo(info) {
+  els.galleryCard.classList.remove('hidden');
+  els.galleryHintBanner.classList.add('hidden');
+  els.galleryHintBanner.innerHTML = '';
+  els.btnSaveGalleryCameraRoll.classList.add('hidden');
+
+  const items = info.galleryItems || [];
+  state.galleryItems = items;
+  state.selectedGalleryIndices = new Set(items.map((i) => i.index));
+  state.galleryShareFiles = new Map();
+
+  els.galleryPlatformBadge.textContent = info.platform?.label || 'Mídia';
+  els.galleryPlatformBadge.style.borderColor = info.platform?.color || 'rgba(255,255,255,0.2)';
+
+  const photoCount = items.filter((i) => i.type === 'image').length;
+  const videoCount = items.filter((i) => i.type === 'video').length;
+  const countParts = [];
+  if (photoCount > 0) countParts.push(`${photoCount} ${photoCount === 1 ? 'foto' : 'fotos'}`);
+  if (videoCount > 0) countParts.push(`${videoCount} ${videoCount === 1 ? 'vídeo' : 'vídeos'}`);
+  els.galleryCountBadge.textContent = countParts.join(' • ') || `${items.length} itens`;
+
+  els.galleryTitle.textContent = info.title || 'Postagem';
+  els.galleryAuthor.textContent = info.uploader || info.url;
+
+  els.btnToggleSelectAll.classList.toggle('hidden', items.length <= 1);
+  els.galleryGrid.classList.toggle('single', items.length === 1);
+  els.galleryGrid.innerHTML = '';
+
+  for (const item of items) {
+    const card = document.createElement('div');
+    card.className = 'gallery-item selected';
+    card.dataset.index = String(item.index);
+
+    const mediaBox = document.createElement('div');
+    mediaBox.className = 'gallery-item-media';
+
+    const img = document.createElement('img');
+    img.src = withPinQuery(item.thumbUrl);
+    img.alt = `Item ${item.index}`;
+    img.loading = 'lazy';
+    mediaBox.appendChild(img);
+
+    if (items.length > 1) {
+      const check = document.createElement('span');
+      check.className = 'gallery-check';
+      check.textContent = '✓';
+      mediaBox.appendChild(check);
+    }
+
+    const typePill = document.createElement('span');
+    typePill.className = 'gallery-type-pill';
+    const resText = item.width && item.height ? ` • ${item.width}×${item.height}` : '';
+    typePill.textContent = `${item.type === 'video' ? 'VÍDEO' : 'FOTO'}${resText}`;
+    mediaBox.appendChild(typePill);
+
+    const footer = document.createElement('div');
+    footer.className = 'gallery-item-footer';
+    const idxLabel = document.createElement('span');
+    idxLabel.textContent = items.length > 1 ? `#${item.index}` : 'Original';
+
+    const dlLink = document.createElement('a');
+    dlLink.className = 'gallery-item-dl';
+    dlLink.href = withPinQuery(item.fileUrl);
+    dlLink.setAttribute('download', item.filename);
+    dlLink.textContent = 'Baixar';
+    dlLink.addEventListener('click', (e) => e.stopPropagation());
+
+    footer.appendChild(idxLabel);
+    footer.appendChild(dlLink);
+
+    card.appendChild(mediaBox);
+    card.appendChild(footer);
+
+    if (items.length > 1) {
+      card.addEventListener('click', () => {
+        if (state.selectedGalleryIndices.has(item.index)) {
+          state.selectedGalleryIndices.delete(item.index);
+          card.classList.remove('selected');
+        } else {
+          state.selectedGalleryIndices.add(item.index);
+          card.classList.add('selected');
+        }
+        updateGalleryButtonsState();
+      });
+    }
+
+    els.galleryGrid.appendChild(card);
+  }
+
+  updateGalleryButtonsState();
+
+  const hasWebShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
+  if (window.isSecureContext && hasWebShare && items.length <= MAX_GALLERY_SHARE_ITEMS) {
+    els.btnSaveGalleryCameraRoll.classList.remove('hidden');
+    els.btnSaveGalleryCameraRoll.disabled = true;
+    els.btnSaveGalleryCameraRollText.textContent = 'Preparando para Rolo da Câmera...';
+
+    try {
+      let totalBytes = 0;
+      const loadedEntries = await Promise.all(
+        items.map(async (item) => {
+          const r = await fetch(withPinQuery(item.fileUrl));
+          if (!r.ok) throw new Error('Falha ao preparar item.');
+          const blob = await r.blob();
+          totalBytes += blob.size;
+          const fallbackType = item.type === 'video' ? 'video/mp4' : 'image/jpeg';
+          const file = new File([blob], item.filename, { type: blob.type || fallbackType });
+          return [item.index, file];
+        })
+      );
+
+      if (totalBytes <= MAX_GALLERY_SHARE_BYTES) {
+        const filesArr = loadedEntries.map(([, f]) => f);
+        if (navigator.canShare({ files: filesArr })) {
+          for (const [idx, file] of loadedEntries) {
+            state.galleryShareFiles.set(idx, file);
+          }
+          updateGalleryButtonsState();
+        } else {
+          els.btnSaveGalleryCameraRoll.classList.add('hidden');
+        }
+      } else {
+        els.btnSaveGalleryCameraRoll.classList.add('hidden');
+        els.galleryHintBanner.textContent =
+          'Carrossel muito grande para compartilhamento único: use "Baixar" abaixo.';
+        els.galleryHintBanner.classList.remove('hidden');
+      }
+    } catch {
+      els.btnSaveGalleryCameraRoll.classList.add('hidden');
+    }
+  } else if (!window.isSecureContext) {
+    els.galleryHintBanner.innerHTML =
+      'Você está em HTTP local. Use <strong>Baixar</strong> abaixo ou acesse pelo link HTTPS para salvar em 1 toque no Rolo da Câmera.';
+    els.galleryHintBanner.classList.remove('hidden');
+  }
+}
+
+// Synchronous navigator.share call for iOS Safari Camera Roll
+function handleSaveGalleryToCameraRollClick() {
+  const files = [];
+  for (const item of state.galleryItems) {
+    if (state.selectedGalleryIndices.has(item.index) && state.galleryShareFiles.has(item.index)) {
+      files.push(state.galleryShareFiles.get(item.index));
+    }
+  }
+  if (!files.length) return;
+  try {
+    navigator
+      .share({ files, title: state.info?.title || 'MediaDrop' })
+      .catch((err) => {
+        if (err && err.name !== 'AbortError') {
+          showError(`Não foi possível abrir o menu Compartilhar (${err.message}). Use "Baixar".`);
+        }
+      });
+  } catch (err) {
+    showError(`Navegador não permitiu compartilhamento direto (${err.message}). Use "Baixar".`);
+  }
+}
+
+function handleDownloadGalleryClick() {
+  const selected = state.galleryItems.filter((i) => state.selectedGalleryIndices.has(i.index));
+  selected.forEach((item, idx) => {
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = withPinQuery(item.fileUrl);
+      a.download = item.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }, idx * 250);
+  });
 }
 
 function renderMediaInfo(info) {
@@ -668,6 +906,10 @@ async function refreshCookiesStatus() {
     const data = await resp.json();
     els.cookiesDot.classList.toggle('hidden', !data.configured);
     els.btnDeleteCookies.classList.toggle('hidden', !data.configured);
+    if (els.settingsCookiesBadge) {
+      els.settingsCookiesBadge.textContent = data.configured ? 'Ativo' : 'Desativado';
+      els.settingsCookiesBadge.classList.toggle('active', Boolean(data.configured));
+    }
     if (data.configured) {
       if (data.source === 'env') {
         els.cookiesStatusBox.textContent = `Cookies ativos via variável COOKIES_TXT_B64 (${formatBytes(data.sizeBytes)}). Persistentes entre reinícios do servidor.`;
@@ -750,8 +992,40 @@ els.btnClearHistory.addEventListener('click', () => {
   renderHistory();
 });
 
-els.btnMobileModal.addEventListener('click', () => openMobileModal(false));
-els.btnCookiesModal.addEventListener('click', openCookiesModal);
+els.btnSettingsMenu.addEventListener('click', () => openModal(els.settingsModal));
+
+els.btnOpenMobileFromSettings.addEventListener('click', () => {
+  closeModal(els.settingsModal);
+  openMobileModal(false);
+});
+
+els.btnOpenCookiesFromSettings.addEventListener('click', () => {
+  closeModal(els.settingsModal);
+  openCookiesModal();
+});
+
+els.btnToggleSelectAll.addEventListener('click', () => {
+  const allSelected = state.selectedGalleryIndices.size === state.galleryItems.length;
+  if (allSelected) {
+    state.selectedGalleryIndices.clear();
+  } else {
+    state.selectedGalleryIndices = new Set(state.galleryItems.map((i) => i.index));
+  }
+  els.galleryGrid.querySelectorAll('.gallery-item').forEach((card) => {
+    const idx = Number(card.dataset.index);
+    card.classList.toggle('selected', state.selectedGalleryIndices.has(idx));
+  });
+  updateGalleryButtonsState();
+});
+
+els.btnSaveGalleryCameraRoll.addEventListener('click', handleSaveGalleryToCameraRollClick);
+els.btnDownloadGallery.addEventListener('click', handleDownloadGalleryClick);
+els.btnNewGalleryDownload.addEventListener('click', () => {
+  els.galleryCard.classList.add('hidden');
+  els.urlInput.value = '';
+  updateClearButton();
+  els.urlInput.focus();
+});
 
 function isIosSafariNotStandalone() {
   const ua = window.navigator.userAgent || '';
@@ -772,6 +1046,7 @@ window.addEventListener('appinstalled', () => {
 });
 
 els.btnInstallApp.addEventListener('click', async () => {
+  closeModal(els.settingsModal);
   if (state.deferredInstallPrompt) {
     state.deferredInstallPrompt.prompt();
     const choice = await state.deferredInstallPrompt.userChoice;
